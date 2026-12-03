@@ -51,3 +51,6 @@ node_modules/
 .pnpm-store/
 
 /packages/ssh/.ssh-launcher-test-*/
+
+# GREEDO automation: generated status files, not source
+.greedo/*-status.json

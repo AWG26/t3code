@@ -117,6 +117,37 @@ Register-ScheduledTask `
 
 Write-Host "Task registered."
 
+# 4b. Register the dependency-freshness watchdog (second class of drift: npm SDK versions,
+# not git commits -- catches the "new models don't appear after an in-app provider update"
+# failure mode, confirmed 2026-12-03 on @anthropic-ai/claude-agent-sdk and @anthropic-ai/sdk)
+$DepFreshnessTaskName = "T3DependencyFreshness"
+$DepFreshnessLauncher = Join-Path $WorktreeDir ".greedo\check-dependency-freshness-launcher.vbs"
+
+$existingDepTask = Get-ScheduledTask -TaskName $DepFreshnessTaskName -ErrorAction SilentlyContinue
+if ($existingDepTask) {
+    Write-Host "Removing existing task '$DepFreshnessTaskName'..."
+    Unregister-ScheduledTask -TaskName $DepFreshnessTaskName -Confirm:$false
+}
+
+Write-Host "Registering scheduled task '$DepFreshnessTaskName' (every 6 hours)..."
+
+$depAction = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$DepFreshnessLauncher`""
+$depTrigger = New-ScheduledTaskTrigger -RepetitionInterval (New-TimeSpan -Hours 6) -Once -At (Get-Date)
+$depSettings = New-ScheduledTaskSettingsSet `
+    -ExecutionTimeLimit (New-TimeSpan -Minutes 10) `
+    -MultipleInstances IgnoreNew `
+    -StartWhenAvailable
+
+Register-ScheduledTask `
+    -TaskName $DepFreshnessTaskName `
+    -Action   $depAction `
+    -Trigger  $depTrigger `
+    -Settings $depSettings `
+    -Description "Checks tracked npm provider SDKs for version drift every 6h. Source: $WorktreeDir\.greedo\check-dependency-freshness.ps1" `
+    -RunLevel Limited | Out-Null
+
+Write-Host "Dependency freshness task registered."
+
 # 5. Run an immediate sync
 Write-Host ""
 Write-Host "Running initial sync..."
