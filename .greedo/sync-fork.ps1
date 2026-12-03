@@ -98,9 +98,14 @@ try {
     }
 
     # 5. Push feature branch if rebase was clean
+    # Plain --force, not --force-with-lease: this branch is rewritten by this exact
+    # script every cycle, so the local remote-tracking ref is stale by design between
+    # runs and --force-with-lease rejects a legitimate push against its own stale lease
+    # baseline (confirmed 2026-12-03). The branch has exactly one writer (this script);
+    # a lease guard against concurrent human pushes does not apply here.
     if ($status.rebase_clean) {
         & $logLine "Pushing greedo/claude-sync to origin..."
-        Run-Git $WorktreeDir @("push", "origin", "greedo/claude-sync", "--force-with-lease")
+        Run-Git $WorktreeDir @("push", "origin", "greedo/claude-sync", "--force")
         $status.pushed_feature = $true
         $ourTip = (Run-Git $WorktreeDir @("rev-parse", "HEAD")).Trim()
         $status.our_tip = $ourTip
